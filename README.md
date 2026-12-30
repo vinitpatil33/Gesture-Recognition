@@ -13,4 +13,8 @@ python gesture.py
 
 Alternatively, run the notebook locally from this folder. Allow camera access, hold one hand facing the camera and press **Esc** in the video window to quit.
 
-The classifier compares fingertip positions with joints in the mirrored image. Keep the fingers upright for signs like Peace. For thumb signs, curl the other fingers and extend the thumb above the index knuckle or below the wrist. Rotated hands, occlusion and low light can confuse these rules.
+The classifier estimates finger curl from three-dimensional landmarks. For thumb signs, curl the other fingers and point your thumb vertically away from the fist. A closed fist should show no label. Occlusion, low light and unusual hand angles can still affect results.
+
+## Check recognition without a webcam
+
+Run `python -m unittest test_gesture`. This downloads public MediaPipe sample photos and checks each pose in both mirror orientations. The thumbs-down case uses a rotated thumbs-up photo.

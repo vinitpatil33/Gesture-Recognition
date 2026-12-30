@@ -1,17 +1,31 @@
 """Recognize one upright hand in a mirrored webcam feed."""
 
 
-def classify_gesture(points):
-    fingers = tuple(points[i].y < points[i - 2].y for i in (8, 12, 16, 20))
-    tip, joint = points[4], points[3]
-    # The index-to-pinky direction reverses with the hand and camera mirror.
-    outward = (tip.x - joint.x) * (points[5].x - points[17].x) > 0
+from math import dist
+
+
+def classify_gesture(points, aspect=1.0):
+    """Use MediaPipe landmarks, with x and depth measured in image widths."""
+    coords = [(p.x, p.y / aspect, p.z) for p in points]
+
+    def straight(tip):
+        # A curled finger has a short base-to-tip distance even when inverted.
+        joints = coords[tip - 3:tip + 1]
+        length = sum(dist(a, b) for a, b in zip(joints, joints[1:]))
+        return dist(joints[0], joints[-1]) > 0.88 * length
+
+    fingers = tuple(straight(i) for i in (8, 12, 16, 20))
+    palm = dist(coords[0], coords[9])
+    if not palm:
+        return ""
     if not any(fingers):
-        if tip.y > max(joint.y, points[0].y):
-            return "Thumbs Down"
-        if tip.y < min(joint.y, points[5].y):
-            return "Thumbs Up"
-    if outward:
+        dx = coords[4][0] - coords[2][0]
+        dy = coords[4][1] - coords[2][1]
+        offset = coords[4][1] - coords[5][1]
+        if straight(4) and abs(dy) > abs(dx) and abs(offset) > 0.4 * palm and dy * offset > 0:
+            return "Thumbs Up" if dy < 0 else "Thumbs Down"
+        return ""
+    if straight(4) and dist(coords[4], coords[5]) > 0.65 * palm:
         return ""
     return {
         (True, True, False, False): "Peace",
@@ -37,7 +51,7 @@ def main():
                     mp.solutions.drawing_utils.draw_landmarks(
                         frame, hand, mp.solutions.hands.HAND_CONNECTIONS
                     )
-                    cv2.putText(frame, classify_gesture(hand.landmark), (20, 40),
+                    cv2.putText(frame, classify_gesture(hand.landmark, frame.shape[1] / frame.shape[0]), (20, 40),
                                 cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
                 cv2.imshow("Gesture Recognition", frame)
                 if cv2.waitKey(1) & 0xFF == 27:
